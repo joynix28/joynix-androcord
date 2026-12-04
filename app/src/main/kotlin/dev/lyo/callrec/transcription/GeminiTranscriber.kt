@@ -39,8 +39,8 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
             else -> "audio/wav"
         }
         L.i("STT", "Gemini upload model=$model audio=${audioFile.length() / 1024}KB")
-        val (uri, _) = uploadFile(key, audioFile, mime)
-        val root = requestTranscription(key, model, uri)
+        val (uri, fileMime) = uploadFile(key, audioFile, mime)
+        val root = requestTranscription(key, model, uri, fileMime)
         annotationsToTranscriptJson(root) ?: toTranscriptJson(extractOutputText(root))
     }
 
@@ -126,12 +126,12 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
         error("Gemini: fichier toujours en traitement")
     }
 
-    private fun requestTranscription(key: String, model: String, uri: String): JSONObject {
+    private fun requestTranscription(key: String, model: String, uri: String, mime: String): JSONObject {
         val payload = JSONObject()
             .put("model", "models/$model")
             .put(
                 "input", JSONArray().put(
-                    JSONObject().put("type", "file").put("file_uri", uri),
+                    JSONObject().put("type", "audio").put("uri", uri).put("mime_type", mime),
                 ),
             )
             .put(
