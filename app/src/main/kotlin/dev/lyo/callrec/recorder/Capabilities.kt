@@ -37,6 +37,14 @@ data class Capabilities(
     /** Strategies whose AudioRecord ctor failed outright on the device. */
     val knownFailedInit: Set<Strategy> = emptySet(),
     /**
+     * Dual strategies observed with exactly one side silent for a whole
+     * call (e.g. MIC dead in-call on some Xiaomi HALs while the downlink
+     * works). Not blacklisted — the live side may still be the best
+     * fallback — but demoted below every other strategy so a dual pairing
+     * the live side with a live complement gets its chance first.
+     */
+    val halfSilent: Set<Strategy> = emptySet(),
+    /**
      * Per-strategy count of consecutive silent probes. We only promote to
      * [knownSilent] after [SILENT_STRIKES_BEFORE_BLACKLIST] in a row, because
      * Samsung modems are non-deterministically slow to open the audio path —
@@ -65,6 +73,15 @@ data class FallbackOptions(
         FallbackGroup.RAW_MIC -> rawMic
     }
 }
+
+/**
+ * Moves [halfSilent] strategies to the end of [ladder], preserving the
+ * relative order of everything else. Pure function so the ordering rule
+ * is unit-testable without Android.
+ */
+internal fun demoteHalfSilent(ladder: List<Strategy>, halfSilent: Set<Strategy>): List<Strategy> =
+    if (halfSilent.isEmpty()) ladder
+    else ladder.filterNot { it in halfSilent } + ladder.filter { it in halfSilent }
 
 /** A capture attempt, ordered from most-preferred to last-resort. */
 @Serializable
