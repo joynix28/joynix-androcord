@@ -22,7 +22,12 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
 
     override suspend fun transcribe(audioFile: File): String = withContext(Dispatchers.IO) {
         val key = settings.sttApiKey.first()
-        val model = settings.sttModel.first().ifBlank { "gemini-3.5-transcribe" }
+        val rawModel = settings.sttModel.first()
+        val model = when {
+            rawModel.isBlank() || rawModel.startsWith("google/") -> "gemini-3.5-transcribe"
+            rawModel.startsWith("models/") -> rawModel.removePrefix("models/")
+            else -> rawModel
+        }
         require(key.isNotBlank()) {
             "Clé API Gemini absente. Réglages → Transcription → Clé API (clé AI Studio)."
         }
@@ -34,9 +39,9 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
             else -> "audio/wav"
         }
         L.i("STT", "Gemini upload model=$model audio=${audioFile.length() / 1024}KB")
-        val (uri, fileMime) = uploadFile(key, audioFile, mime)
-        val text = requestTranscription(key, model, uri, fileMime)
-        toTranscriptJson(text)
+        val (uri, _) = uploadFile(key, audioFile, mime)
+        val root = requestTranscription(key, model, uri)
+        annotationsToTranscriptJson(root) ?: toTranscriptJson(extractOutputText(root))
     }
 
     private fun uploadFile(key: String, file: File, mime: String): Pair<String, String> {
@@ -59,7 +64,10 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
                         .toString().toByteArray(),
                 )
             }
-            check(start.responseCode in 200..299) { "Gemini upload start HTTP ${start.responseCode}" }
+            check(start.responseCode in 200..299) {
+                val err = start.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                "Gemini upload HTTP ${start.responseCode} : ${providerError(err)}"
+            }
             start.getHeaderField("X-Goog-Upload-URL") ?: error("Gemini upload: URL absente")
         } finally {
             start.disconnect()
@@ -82,21 +90,48 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
             val code = up.responseCode
             val text = (if (code in 200..299) up.inputStream else up.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
-            check(code in 200..299) { "Gemini upload HTTP $code" }
+            check(code in 200..299) { "Gemini upload HTTP $code : ${providerError(text)}" }
             text
         } finally {
             up.disconnect()
         }
         val f = JSONObject(body).getJSONObject("file")
+        // The file must reach ACTIVE state before it can be referenced.
+        val name = f.optString("name")
+        if (name.isNotBlank()) waitForActive(key, name)
         return f.getString("uri") to f.optString("mimeType", mime)
     }
 
-    private fun requestTranscription(key: String, model: String, uri: String, mime: String): String {
+    private fun waitForActive(key: String, name: String) {
+        repeat(30) {
+            val conn = (URL("$BASE/v1beta/$name").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("x-goog-api-key", key)
+            }
+            try {
+                val code = conn.responseCode
+                val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() } ?: ""
+                if (code in 200..299) {
+                    val state = JSONObject(text).optString("state")
+                    if (state == "ACTIVE") return
+                    check(state != "FAILED") { "Gemini: traitement du fichier échoué" }
+                }
+            } finally {
+                conn.disconnect()
+            }
+            Thread.sleep(2_000)
+        }
+        error("Gemini: fichier toujours en traitement")
+    }
+
+    private fun requestTranscription(key: String, model: String, uri: String): JSONObject {
         val payload = JSONObject()
-            .put("model", model)
+            .put("model", "models/$model")
             .put(
                 "input", JSONArray().put(
-                    JSONObject().put("type", "audio").put("uri", uri).put("mime_type", mime),
+                    JSONObject().put("type", "file").put("file_uri", uri),
                 ),
             )
             .put(
@@ -124,11 +159,88 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
             val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
             L.d("STT", "Gemini interactions code=$code len=${body.length}")
-            check(code in 200..299) { "Gemini HTTP $code" }
-            return extractOutputText(JSONObject(body))
+            check(code in 200..299) { "Gemini HTTP $code : ${providerError(body)}" }
+            return JSONObject(body)
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** Short provider error message for the UI (never echoes the key). */
+    private fun providerError(body: String): String = runCatching {
+        JSONObject(body).optJSONObject("error")?.optString("message")
+            ?.takeIf { it.isNotBlank() }?.take(200) ?: "erreur inconnue"
+    }.getOrDefault("erreur inconnue")
+
+    /**
+     * Build the app transcript from word_info annotations (speaker +
+     * offsets), grouping consecutive words of the same speaker.
+     */
+    private fun annotationsToTranscriptJson(root: JSONObject): String? {
+        val words = ArrayList<JSONObject>()
+        val steps = root.optJSONArray("steps") ?: return null
+        for (i in 0 until steps.length()) {
+            val contents = steps.optJSONObject(i)?.optJSONArray("content") ?: continue
+            for (j in 0 until contents.length()) {
+                val anns = contents.optJSONObject(j)?.optJSONArray("annotations") ?: continue
+                for (k in 0 until anns.length()) {
+                    val a = anns.optJSONObject(k) ?: continue
+                    if (a.optString("type") == "word_info") words += a
+                }
+            }
+        }
+        if (words.isEmpty()) return null
+        fun offset(v: String): Double = v.removeSuffix("s").toDoubleOrNull() ?: 0.0
+        val speakers = LinkedHashMap<String, String>()
+        val segments = JSONArray()
+        var curSpeaker: String? = null
+        var curStart = 0.0
+        var curEnd = 0.0
+        val curText = StringBuilder()
+        fun flush() {
+            val spk = curSpeaker ?: return
+            val text = curText.toString().trim()
+            if (text.isNotEmpty()) {
+                segments.put(
+                    JSONObject()
+                        .put("start", curStart)
+                        .put("end", curEnd)
+                        .put("speaker_id", spk)
+                        .put("text", text),
+                )
+            }
+            curText.clear()
+        }
+        for (w in words) {
+            val raw = w.optString("speaker").ifBlank { "spk_1" }
+            val spk = raw.uppercase().replace(" ", "_")
+            speakers.putIfAbsent(spk, "Intervenant " + spk.removePrefix("SPK_"))
+            val start = offset(w.optString("start_offset"))
+            val end = offset(w.optString("end_offset"))
+            if (spk != curSpeaker) {
+                flush()
+                curSpeaker = spk
+                curStart = start
+            }
+            curEnd = end
+            if (curText.isNotEmpty()) curText.append(' ')
+            curText.append(w.optString("text"))
+        }
+        flush()
+        if (segments.length() == 0) return null
+        val title = segments.getJSONObject(0).optString("text").take(60).ifBlank { "Transcription" }
+        return JSONObject()
+            .put("title", title)
+            .put("language", "fr")
+            .put(
+                "speakers", JSONArray().apply {
+                    speakers.forEach { (id, label) ->
+                        put(JSONObject().put("id", id).put("label", label))
+                    }
+                },
+            )
+            .put("segments", segments)
+            .toString()
     }
 
     private fun extractOutputText(root: JSONObject): String {

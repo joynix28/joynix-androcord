@@ -200,7 +200,7 @@
 
     <!-- Settings: Cloud STT -->
     <string name="settings_section_transcribe">Transcription</string>
-    <string name="settings_transcribe_desc">Reconnaissance vocale via une API compatible OpenAI. L’audio est envoyé au service que vous choisissez. OpenRouter, OpenAI, Groq ou un serveur local conviennent.</string>
+    <string name="settings_transcribe_desc">Transcription via Gemini (gemini-3.5-transcribe). Collez votre clé API Google AI Studio ci-dessous ; l’audio est envoyé à Google pour la transcription.</string>
     <string name="settings_transcribe_base_url">URL de base</string>
     <string name="settings_transcribe_api_key">Clé API</string>
     <string name="settings_transcribe_model">Modèle</string>

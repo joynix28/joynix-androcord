@@ -43,7 +43,11 @@ object TranscriberFactory {
 private class GeminiAwareTranscriber(private val settings: AppSettings) : Transcriber {
     override suspend fun transcribe(audioFile: File): String {
         val baseUrl = settings.sttBaseUrl.first()
-        return if (baseUrl.contains("generativelanguage.googleapis.com")) {
+        // The pre-Gemini default (OpenRouter) may have been saved by the
+        // settings screen; treat it as "not configured" and use Gemini.
+        return if (baseUrl.contains("generativelanguage.googleapis.com") ||
+            baseUrl.trimEnd('/') == "https://openrouter.ai/api/v1"
+        ) {
             GeminiTranscriber(settings).transcribe(audioFile)
         } else {
             CloudTranscriber(settings).transcribe(audioFile)
