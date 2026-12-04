@@ -590,7 +590,7 @@ private fun StatusBanner(
 private fun humanStatus(strategy: Strategy?, voiceMemo: Boolean): String {
     if (voiceMemo) return stringResource(R.string.rec_status_active_voice_memo)
     return when (strategy) {
-        Strategy.DualUplinkDownlink, Strategy.DualMicDownlink, Strategy.DualMicRemoteSubmix ->
+        Strategy.DualUplinkDownlink, Strategy.DualMicDownlink, Strategy.DualUnprocessedDownlink, Strategy.DualUnprocessedRemoteSubmix, Strategy.DualMicRemoteSubmix ->
             stringResource(R.string.rec_status_active_dual)
         Strategy.SingleVoiceCallStereo, Strategy.SingleVoiceCallMono ->
             stringResource(R.string.rec_status_active_single_full)
@@ -605,8 +605,8 @@ private fun humanStatus(strategy: Strategy?, voiceMemo: Boolean): String {
 @Composable
 private fun qualityLabel(strategy: Strategy): String = when (strategy) {
     Strategy.DualUplinkDownlink -> stringResource(R.string.rec_quality_excellent)
-    Strategy.DualMicDownlink, Strategy.SingleVoiceCallStereo, Strategy.SingleVoiceCallMono,
-    Strategy.DualMicRemoteSubmix ->
+    Strategy.DualMicDownlink, Strategy.DualUnprocessedDownlink, Strategy.SingleVoiceCallStereo, Strategy.SingleVoiceCallMono,
+    Strategy.DualUnprocessedRemoteSubmix, Strategy.DualMicRemoteSubmix ->
         stringResource(R.string.rec_quality_good)
     Strategy.SingleRemoteSubmixStereo, Strategy.SingleVoiceCommunication,
     Strategy.SingleUnprocessed, Strategy.SingleCamcorder ->

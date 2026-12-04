@@ -385,7 +385,7 @@ class RecorderController(
         val tag = when (strategy) {
             Strategy.SingleVoiceCallStereo -> "voicecall_stereo"
             Strategy.SingleVoiceCallMono -> "voicecall_mono"
-            Strategy.SingleRemoteSubmixStereo -> "remote_submix"
+            Strategy.DualUnprocessedRemoteSubmix, Strategy.DualMicRemoteSubmix, Strategy.SingleRemoteSubmixStereo -> "remote_submix"
             Strategy.SingleVoiceCommunication -> "voice_communication"
             Strategy.SingleUnprocessed -> "unprocessed"
             Strategy.SingleCamcorder -> "camcorder"

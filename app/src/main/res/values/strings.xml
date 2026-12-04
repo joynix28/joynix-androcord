@@ -149,11 +149,11 @@
 
     <string name="settings_section_fallbacks">Méthodes de secours</string>
     <string name="settings_fallback_remote_submix">Sortie système</string>
-    <string name="settings_fallback_remote_submix_desc">Essaie le mix de sortie système avec le micro si les sources d’appel restent silencieuses. Utile surtout pour certains appels VoIP.</string>
+    <string name="settings_fallback_remote_submix_desc">Essaie la sortie système mixée au micro brut pour garder les deux voix si les sources d’appel restent silencieuses. Utile surtout pour certains appels VoIP.</string>
     <string name="settings_fallback_voice_communication">Micro communication</string>
     <string name="settings_fallback_voice_communication_desc">Essaie le micro optimisé pour la communication vocale, avec traitement anti-écho, en secours.</string>
     <string name="settings_fallback_raw_mic">Micro brut</string>
-    <string name="settings_fallback_raw_mic_desc">Essaie les micros peu traités. En haut-parleur, ils peuvent capter acoustiquement les deux côtés.</string>
+    <string name="settings_fallback_raw_mic_desc">Essaie les micros peu traités. Seuls, ils captent surtout votre voix ; en haut-parleur, ils peuvent aussi capter l’autre côté acoustiquement.</string>
 
     <string name="settings_section_recording">Enregistrement</string>
     <string name="settings_auto_record">Enregistrement automatique des appels</string>

@@ -16,8 +16,10 @@ class StrategyOrderTest {
         assertThat(Strategy.values().toList()).containsExactly(
             Strategy.DualUplinkDownlink,
             Strategy.DualMicDownlink,
+            Strategy.DualUnprocessedDownlink,
             Strategy.SingleVoiceCallStereo,
             Strategy.SingleVoiceCallMono,
+            Strategy.DualUnprocessedRemoteSubmix,
             Strategy.DualMicRemoteSubmix,
             Strategy.SingleRemoteSubmixStereo,
             Strategy.SingleVoiceCommunication,

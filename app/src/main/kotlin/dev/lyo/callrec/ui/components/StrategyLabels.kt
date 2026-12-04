@@ -13,7 +13,7 @@ import dev.lyo.callrec.recorder.Strategy
  */
 @Composable
 fun strategyHumanStatus(strategy: Strategy?): String = when (strategy) {
-    Strategy.DualUplinkDownlink, Strategy.DualMicDownlink, Strategy.DualMicRemoteSubmix ->
+    Strategy.DualUplinkDownlink, Strategy.DualMicDownlink, Strategy.DualUnprocessedDownlink, Strategy.DualUnprocessedRemoteSubmix, Strategy.DualMicRemoteSubmix ->
         stringResource(R.string.rec_status_active_dual)
     Strategy.SingleVoiceCallStereo, Strategy.SingleVoiceCallMono ->
         stringResource(R.string.rec_status_active_single_full)
@@ -27,8 +27,8 @@ fun strategyHumanStatus(strategy: Strategy?): String = when (strategy) {
 @Composable
 fun strategyQuality(strategy: Strategy): String = when (strategy) {
     Strategy.DualUplinkDownlink -> stringResource(R.string.rec_quality_excellent)
-    Strategy.DualMicDownlink, Strategy.SingleVoiceCallStereo, Strategy.SingleVoiceCallMono,
-    Strategy.DualMicRemoteSubmix ->
+    Strategy.DualMicDownlink, Strategy.DualUnprocessedDownlink, Strategy.SingleVoiceCallStereo, Strategy.SingleVoiceCallMono,
+    Strategy.DualUnprocessedRemoteSubmix, Strategy.DualMicRemoteSubmix ->
         stringResource(R.string.rec_quality_good)
     Strategy.SingleRemoteSubmixStereo, Strategy.SingleVoiceCommunication,
     Strategy.SingleUnprocessed, Strategy.SingleCamcorder ->

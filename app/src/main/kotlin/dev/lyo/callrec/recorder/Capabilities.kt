@@ -78,6 +78,10 @@ enum class Strategy(
 ) {
     DualUplinkDownlink(AudioSource.VOICE_UPLINK, AudioSource.VOICE_DOWNLINK, null, false, true),
     DualMicDownlink(AudioSource.MIC, AudioSource.VOICE_DOWNLINK, null, false, true),
+    // Sur certains HAL (Xiaomi), MIC est muet pendant un appel alors que le
+    // micro brut UNPROCESSED capte encore la voix locale : le jumeler à la
+    // descente avant de passer aux sources uniques.
+    DualUnprocessedDownlink(AudioSource.UNPROCESSED, AudioSource.VOICE_DOWNLINK, null, false, true),
     SingleVoiceCallStereo(null, null, AudioSource.VOICE_CALL, true, false),
     SingleVoiceCallMono(null, null, AudioSource.VOICE_CALL, false, false),
 
@@ -85,6 +89,10 @@ enum class Strategy(
     // Sur certains appareils/VoIP il contient la voix distante ; sur un appel
     // cellulaire il peut être silencieux, donc l’échelle le vérifie comme les
     // autres stratégies avant de l’adopter.
+    // REMOTE_SUBMIX ne contient que la voix distante. Le jumeler au micro
+    // brut (qui capte la voix locale même quand MIC est muet pendant
+    // l’appel) pour ne pas perdre son propre côté.
+    DualUnprocessedRemoteSubmix(AudioSource.UNPROCESSED, AudioSource.REMOTE_SUBMIX, null, false, true, FallbackGroup.REMOTE_SUBMIX),
     DualMicRemoteSubmix(AudioSource.MIC, AudioSource.REMOTE_SUBMIX, null, false, true, FallbackGroup.REMOTE_SUBMIX),
     SingleRemoteSubmixStereo(null, null, AudioSource.REMOTE_SUBMIX, true, false, FallbackGroup.REMOTE_SUBMIX),
 
@@ -102,8 +110,10 @@ enum class Strategy(
     val displayName: String get() = when (this) {
         DualUplinkDownlink -> "Double : montée + descente"
         DualMicDownlink -> "Double : micro + descente"
+        DualUnprocessedDownlink -> "Double : micro brut + descente"
         SingleVoiceCallStereo -> "Appel stéréo"
         SingleVoiceCallMono -> "Appel mono"
+        DualUnprocessedRemoteSubmix -> "Secours : micro brut + sortie système"
         DualMicRemoteSubmix -> "Secours : micro + sortie système"
         SingleRemoteSubmixStereo -> "Secours : sortie système"
         SingleVoiceCommunication -> "Secours : micro communication"
