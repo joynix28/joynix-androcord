@@ -40,7 +40,22 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
         }
         L.i("STT", "Gemini upload model=$model audio=${audioFile.length() / 1024}KB")
         val (uri, fileMime) = uploadFile(key, audioFile, mime)
-        val root = requestTranscription(key, model, uri, fileMime)
+        val root = try {
+            if (model.contains("transcribe")) {
+                requestTranscription(key, model, uri, fileMime)
+            } else {
+                requestAudioTranscription(key, model, uri, fileMime)
+            }
+        } catch (e: IllegalStateException) {
+            // 503 = temporary overload of the dedicated transcribe model:
+            // fall back to the audio-understanding model with a prompt.
+            if (e.message?.contains("HTTP 503") == true && model != FALLBACK_MODEL) {
+                L.w("STT", "Gemini 503 on $model, fallback $FALLBACK_MODEL")
+                requestAudioTranscription(key, FALLBACK_MODEL, uri, fileMime)
+            } else {
+                throw e
+            }
+        }
         annotationsToTranscriptJson(root) ?: toTranscriptJson(extractOutputText(root))
     }
 
@@ -159,6 +174,45 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
             val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
             L.d("STT", "Gemini interactions code=$code len=${body.length}")
+            check(code in 200..299) { "Gemini HTTP $code : ${providerError(body)}" }
+            return JSONObject(body)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * Audio-understanding fallback (no transcription_config): asks the
+     * general audio model for the same JSON transcript envelope.
+     */
+    private fun requestAudioTranscription(key: String, model: String, uri: String, mime: String): JSONObject {
+        val prompt = """
+            Transcris cet enregistrement d'appel en français, mot pour mot.
+            Réponds uniquement avec un objet JSON valide, sans texte autour, au format :
+            {"title":"titre court","language":"fr","speakers":[{"id":"SPK_1","label":"Intervenant 1"},{"id":"SPK_2","label":"Intervenant 2"}],"segments":[{"start":0.0,"end":3.0,"speaker_id":"SPK_1","text":"..."}]}
+            start et end sont en secondes. Distingue les intervenants (SPK_1, SPK_2, ...).
+        """.trimIndent()
+        val payload = JSONObject()
+            .put("model", "models/$model")
+            .put(
+                "input", JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", prompt))
+                    .put(JSONObject().put("type", "audio").put("uri", uri).put("mime_type", mime)),
+            )
+        val conn = (URL("$BASE/v1beta/interactions").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 30_000
+            readTimeout = 300_000
+            setRequestProperty("x-goog-api-key", key)
+            setRequestProperty("Content-Type", "application/json")
+        }
+        try {
+            conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: ""
+            L.d("STT", "Gemini fallback code=$code len=${body.length}")
             check(code in 200..299) { "Gemini HTTP $code : ${providerError(body)}" }
             return JSONObject(body)
         } finally {
@@ -324,5 +378,6 @@ internal class GeminiTranscriber(private val settings: AppSettings) : Transcribe
 
     private companion object {
         const val BASE = "https://generativelanguage.googleapis.com"
+        const val FALLBACK_MODEL = "gemini-4-hydrogen"
     }
 }
