@@ -29,6 +29,32 @@ class StrategyOrderTest {
         ).inOrder()
     }
 
+    @Test fun `half-silent duals are demoted below every other strategy`() {
+        // Xiaomi case: DualMicDownlink drops the local voice (MIC dead
+        // in-call), DualUnprocessedDownlink drops the remote one
+        // (downlink dead). The pairing that captures both voices —
+        // DualUnprocessedRemoteSubmix — must be tried before either.
+        val ladder = demoteHalfSilent(
+            Strategy.values().toList(),
+            setOf(Strategy.DualMicDownlink, Strategy.DualUnprocessedDownlink),
+        )
+        assertThat(ladder.indexOf(Strategy.DualUnprocessedRemoteSubmix))
+            .isLessThan(ladder.indexOf(Strategy.DualMicDownlink))
+        assertThat(ladder.indexOf(Strategy.DualUnprocessedRemoteSubmix))
+            .isLessThan(ladder.indexOf(Strategy.DualUnprocessedDownlink))
+        // Demotion preserves relative order and drops nothing.
+        assertThat(ladder).containsExactlyElementsIn(Strategy.values().toList())
+        assertThat(ladder.takeLast(2)).containsExactly(
+            Strategy.DualMicDownlink,
+            Strategy.DualUnprocessedDownlink,
+        ).inOrder()
+    }
+
+    @Test fun `demotion with no half-silent strategies is a no-op`() {
+        val natural = Strategy.values().toList()
+        assertThat(demoteHalfSilent(natural, emptySet())).containsExactlyElementsIn(natural).inOrder()
+    }
+
     @Test fun `every strategy has exactly the right shape`() {
         Strategy.values().forEach { s ->
             if (s.isDual) {

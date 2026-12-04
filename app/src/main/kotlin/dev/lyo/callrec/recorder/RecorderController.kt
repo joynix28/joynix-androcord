@@ -99,6 +99,14 @@ class RecorderController(
     @Volatile private var activeOutcome: Outcome? = null
     @Volatile private var stopping = false
 
+    /**
+     * Whether the capability cache may be mutated for the current call
+     * (bypass health Full at [startInternal]). [stop] needs it too: a
+     * half-silent downgrade observed under a degraded bypass must not
+     * poison the cache.
+     */
+    @Volatile private var cacheMutable = false
+
     fun setSampleRate(hz: Int) { sampleRate = hz }
 
     /**
@@ -142,6 +150,7 @@ class RecorderController(
             return
         }
         val mutateCache = bypassHealth == 2 /* Full */
+        cacheMutable = mutateCache
 
         val caps = capabilities.current() ?: Capabilities(android.os.Build.FINGERPRINT, null)
         L.i("Recorder", "caps preferred=${caps.preferredStrategy?.name ?: "-"} silent=${caps.knownSilent.map { it.name }} failedInit=${caps.knownFailedInit.map { it.name }}")
@@ -164,6 +173,11 @@ class RecorderController(
         }
         L.i("Recorder", "callId=$callId ladder=${ladder.map { it.name }}")
 
+        // First dual found half-silent during this call's probing. Kept as
+        // a fallback: if no strategy captures both sides, we reopen it
+        // rather than fail — one voice beats no recording.
+        var fallbackHalfSilent: Strategy? = null
+
         for (strategy in ladder) {
             if (stopping) return
             _state.value = RecordingState.Probing(strategy)
@@ -185,7 +199,7 @@ class RecorderController(
                     L.i("Recorder", "${strategy.name} opened → verifying audibility")
                     // Strategy is open — kick off pumps and watch for silence.
                     adopt(result.outcome)
-                    val verdict = waitForSignalOrSilence()
+                    val verdict = waitForSignalOrSilence(strategy)
                     when (verdict) {
                         Verdict.Audible -> {
                             L.i("Recorder", "${strategy.name} AUDIBLE — adopting (uplink=${uplinkMeter?.lastRms} dn=${downlinkMeter?.lastRms})")
@@ -197,13 +211,15 @@ class RecorderController(
                                         // silence list and reset its strike count.
                                         knownSilent = it.knownSilent - strategy,
                                         silentStrikes = it.silentStrikes - strategy,
+                                        halfSilent = it.halfSilent - strategy,
                                     )
                                 }
                             }
                             return
                         }
-                        Verdict.Silent -> {
-                            L.w("Recorder", "${strategy.name} SILENT for ${SILENCE_GRACE_MS}ms (uplink=${uplinkMeter?.lastRms} dn=${downlinkMeter?.lastRms})")
+                        Verdict.Silent, Verdict.HalfSilent -> {
+                            val halfSilent = verdict == Verdict.HalfSilent
+                            L.w("Recorder", "${strategy.name} ${if (halfSilent) "HALF-SILENT" else "SILENT"} for ${SILENCE_GRACE_MS}ms (uplink=${uplinkMeter?.lastRms} dn=${downlinkMeter?.lastRms})")
                             // Special case: SingleMic is the guaranteed last resort.
                             if (strategy == Strategy.SingleMic) {
                                 L.i("Recorder", "SingleMic ambient was quiet but adopting anyway (last-resort)")
@@ -220,16 +236,26 @@ class RecorderController(
                             // Increment the consecutive-silent counter; only blacklist
                             // after SILENT_STRIKES_BEFORE_BLACKLIST in a row. One-off
                             // silence on Samsung means "modem hadn't opened the path
-                            // yet" — not a permanent capability gap.
+                            // yet" — not a permanent capability gap. A half-silent
+                            // dual is different: one side is live, the other dead —
+                            // record it as half-silent (demoted next call, kept as
+                            // this call's fallback) instead of striking it.
+                            if (halfSilent && fallbackHalfSilent == null) {
+                                fallbackHalfSilent = strategy
+                            }
                             if (mutateCache) {
                                 capabilities.update { caps ->
-                                    val nextStrikes = (caps.silentStrikes[strategy] ?: 0) + 1
-                                    val updated = caps.silentStrikes + (strategy to nextStrikes)
-                                    caps.copy(
-                                        silentStrikes = updated,
-                                        knownSilent = if (nextStrikes >= Capabilities.SILENT_STRIKES_BEFORE_BLACKLIST)
-                                            caps.knownSilent + strategy else caps.knownSilent,
-                                    )
+                                    if (halfSilent) {
+                                        caps.copy(halfSilent = caps.halfSilent + strategy)
+                                    } else {
+                                        val nextStrikes = (caps.silentStrikes[strategy] ?: 0) + 1
+                                        val updated = caps.silentStrikes + (strategy to nextStrikes)
+                                        caps.copy(
+                                            silentStrikes = updated,
+                                            knownSilent = if (nextStrikes >= Capabilities.SILENT_STRIKES_BEFORE_BLACKLIST)
+                                                caps.knownSilent + strategy else caps.knownSilent,
+                                        )
+                                    }
                                 }
                             }
                             teardown()
@@ -250,6 +276,22 @@ class RecorderController(
                     }
                 }
             }
+        }
+        // No strategy captured both sides. Reopen the first half-silent
+        // dual rather than fail the recording outright — one voice beats
+        // none, and its live side may be the full conversation on HALs
+        // whose downlink carries sidetone.
+        val fallback = fallbackHalfSilent
+        if (fallback != null && !stopping) {
+            L.i("Recorder", "ladder exhausted — reopening half-silent fallback ${fallback.name}")
+            _state.value = RecordingState.Probing(fallback)
+            val reopened = openStrategy(svc, callId, fallback)
+            if (reopened is OpenResult.Success) {
+                adopt(reopened.outcome)
+                startWatchdog()
+                return
+            }
+            L.w("Recorder", "half-silent fallback ${fallback.name} failed to reopen")
         }
         _state.value = RecordingState.Failed("Toutes les méthodes sont restées silencieuses")
     }
@@ -293,7 +335,12 @@ class RecorderController(
         val usable = withPreferred.filterNot { it in skipFailed }
         // If everything is in `knownSilent`, give it one more chance: silent
         // history may be stale (HAL behaviour can flip after BT switching).
-        return if (usable.any { it !in skipSilent }) usable.filterNot { it in skipSilent } else usable
+        val base = if (usable.any { it !in skipSilent }) usable.filterNot { it in skipSilent } else usable
+        // Half-silent duals go last (this also un-pins a half-silent
+        // preferred strategy): a dual pairing the live side with a live
+        // complement must be tried before the one already known to drop
+        // a voice.
+        return demoteHalfSilent(base, caps.halfSilent)
     }
 
     private fun openStrategy(
@@ -415,17 +462,27 @@ class RecorderController(
         data class Transient(val reason: String) : OpenResult
     }
 
-    private enum class Verdict { Audible, Silent, UserStopped }
+    private enum class Verdict { Audible, HalfSilent, Silent, UserStopped }
 
     /**
      * Watches the meters for [SILENCE_GRACE_MS]. Returns:
-     *   - [Verdict.Audible] as soon as any active track reports an above-floor RMS.
-     *   - [Verdict.Silent] after the grace window if every active track has been
-     *     silent the whole time.
+     *   - [Verdict.Audible] as soon as the strategy proves it captures
+     *     what it should: the single track for a single strategy, BOTH
+     *     tracks for a dual. Adopting a dual on one audible side alone
+     *     is what lost the local voice on HALs where MIC is dead in-call
+     *     but the downlink works (and vice versa): the ladder stopped
+     *     at the first half-live dual and never reached the pairing
+     *     that captures both voices.
+     *   - [Verdict.HalfSilent] after the grace window if a dual had
+     *     exactly one audible side the whole time.
+     *   - [Verdict.Silent] after the grace window if every active track
+     *     has been silent the whole time.
      *   - [Verdict.UserStopped] if [stop] was called externally.
      */
-    private suspend fun waitForSignalOrSilence(): Verdict {
+    private suspend fun waitForSignalOrSilence(strategy: Strategy): Verdict {
         val deadline = System.currentTimeMillis() + SILENCE_GRACE_MS
+        var upSeen = false
+        var dnSeen = false
         while (System.currentTimeMillis() < deadline) {
             if (stopping) return Verdict.UserStopped
             val up = uplinkMeter
@@ -436,16 +493,21 @@ class RecorderController(
                 downlinkRms = dn?.lastRms ?: 0f,
                 totalFrames = up.totalFrames,
             )
-            // Audible if either side has live signal above the floor.
-            if (up.isAudible || (dn != null && dn.isAudible)) {
+            if (up.isAudible) upSeen = true
+            if (dn != null && dn.isAudible) dnSeen = true
+            val proven = if (strategy.isDual) upSeen && dnSeen else upSeen
+            if (proven) {
                 startWatchdog()
                 return Verdict.Audible
             }
             delay(LEVEL_TICK_MS)
         }
-        // Sustained silence over the full grace window.
+        // Sustained silence (or half-silence) over the full grace window.
         startWatchdog() // even if silent we keep updating UI; caller decides what to do
-        return Verdict.Silent
+        return when {
+            upSeen || dnSeen -> if (strategy.isDual) Verdict.HalfSilent else Verdict.Audible
+            else -> Verdict.Silent
+        }
     }
 
     /** Background loop that just keeps [levels] flowing while we record. */
@@ -495,6 +557,22 @@ class RecorderController(
         withContext(Dispatchers.IO) { teardown() }
         val rawOutcome = activeOutcome
         val out = downgradeIfHalfSilent(rawOutcome, upMax, dnMax, upFloor, dnFloor)
+        // A downgrade proves this dual drops a voice on this HAL. Feed it
+        // back into the cache — demote the strategy and un-pin it if it
+        // was preferred — otherwise every future call repeats the same
+        // one-voice recording.
+        val downgradedStrategy = (rawOutcome as? Outcome.Dual)
+            ?.takeIf { out is Outcome.Single }
+            ?.strategy
+        if (cacheMutable && downgradedStrategy != null) {
+            capabilities.update { caps ->
+                caps.copy(
+                    halfSilent = caps.halfSilent + downgradedStrategy,
+                    preferredStrategy = caps.preferredStrategy
+                        ?.takeIf { it != downgradedStrategy },
+                )
+            }
+        }
         activeOutcome = null
         watchdog?.cancel(); watchdog = null
         _levels.value = Levels()

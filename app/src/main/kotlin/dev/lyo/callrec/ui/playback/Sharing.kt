@@ -69,8 +69,13 @@ internal object Sharing {
      *
      * Heavy: must be called from a worker dispatcher.
      */
-    fun shareStereoMix(ctx: Context, rec: CallRecord): Boolean {
-        val mix = buildOrReuseStereoMix(ctx, rec) ?: return false
+    fun shareStereoMix(
+        ctx: Context,
+        rec: CallRecord,
+        uplinkGain: Float = 1f,
+        downlinkGain: Float = 1f,
+    ): Boolean {
+        val mix = buildOrReuseStereoMix(ctx, rec, uplinkGain, downlinkGain) ?: return false
         val authority = "${ctx.packageName}.fileprovider"
         val uri = runCatching { FileProvider.getUriForFile(ctx, authority, mix) }.getOrNull()
             ?: return false
@@ -84,16 +89,28 @@ internal object Sharing {
     }
 
     /** Returns cached mix if valid, otherwise rebuilds. Null on decode failure. */
-    private fun buildOrReuseStereoMix(ctx: Context, rec: CallRecord): File? {
+    private fun buildOrReuseStereoMix(
+        ctx: Context,
+        rec: CallRecord,
+        uplinkGain: Float,
+        downlinkGain: Float,
+    ): File? {
         val downlink = rec.downlinkPath?.let { File(it) } ?: return null
         val uplink = File(rec.uplinkPath)
-        val out = File(ctx.cacheDir, "export/${rec.callId}-stereo.wav")
+        val upPct = (uplinkGain * 100).toInt()
+        val dnPct = (downlinkGain * 100).toInt()
+        val out = File(ctx.cacheDir, "export/${rec.callId}-stereo-u$upPct-d$dnPct.wav")
         if (out.exists() && out.lastModified() >= maxOf(uplink.lastModified(), downlink.lastModified())) {
             L.i(TAG, "stereo cache hit → ${out.path}")
             return out
         }
         out.parentFile?.mkdirs()
-        return AudioMixer.mixToStereoWav(uplink, downlink, out)
+        return AudioMixer.mixToStereoWav(
+            uplink, downlink, out,
+            uplinkGain = uplinkGain,
+            downlinkGain = downlinkGain,
+            normalizePeak = true,
+        )
     }
 
     private fun mimeFor(f: File): String = when (f.extension.lowercase(Locale.US)) {

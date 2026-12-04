@@ -337,7 +337,7 @@ fun PlaybackScreen(
                 sharingMix = true
                 scope.launch {
                     val ok = withContext(Dispatchers.Default) {
-                        Sharing.shareStereoMix(ctx, r)
+                        Sharing.shareStereoMix(ctx, r, uplinkGain = volA, downlinkGain = volB)
                     }
                     sharingMix = false
                     showShareSheet = false
@@ -447,6 +447,28 @@ fun PlaybackScreen(
                         runCatching { playerB.setVolume(it, it) }
                     },
                 )
+                FilledTonalButton(
+                    onClick = {
+                        val r = rec ?: return@FilledTonalButton
+                        sharingMix = true
+                        scope.launch {
+                            val ok = withContext(Dispatchers.Default) {
+                                Sharing.shareStereoMix(ctx, r, uplinkGain = volA, downlinkGain = volB)
+                            }
+                            sharingMix = false
+                            if (!ok) L.w("Playback", "save mix failed for ${r.callId}")
+                        }
+                    },
+                    enabled = !sharingMix,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(
+                            if (sharingMix) R.string.playback_share_preparing
+                            else R.string.playback_save_audio,
+                        ),
+                    )
+                }
             }
 
             TransportRow(
