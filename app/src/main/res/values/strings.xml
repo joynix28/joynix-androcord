@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Androcord</string>
+    <string name="app_tagline">Enregistrement d’appels sans compromis</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Enregistrement d’appels</string>
+    <string name="onboarding_transport_title">Mode de fonctionnement</string>
+    <string name="onboarding_transport_desc">Shizuku est le mode par défaut. L’ADB intégré est une alternative sans Shizuku, aussi modifiable plus tard dans les réglages.</string>
+    <string name="onboarding_adb_title">1. ADB intégré</string>
+    <string name="onboarding_adb_desc">Activez le débogage sans fil, appairez une fois, connectez-vous, puis démarrez le démon. Ensuite, les appels fonctionnent en 4G et hors ligne jusqu’au prochain redémarrage du téléphone.</string>
+    <string name="onboarding_step_install">Installer Shizuku</string>
+    <string name="onboarding_step_install_desc">Outil gratuit qui donne un accès privilégié sans root.</string>
+    <string name="onboarding_step_activate">Activer Shizuku</string>
+    <string name="onboarding_step_activate_desc">Via le débogage sans fil, sans câble USB.</string>
+    <string name="onboarding_step_grant">Autoriser l’application</string>
+    <string name="onboarding_step_grant_desc">Une seule fois : l’autorisation ne sera pas redemandée.</string>
+    <string name="onboarding_step_permissions">Autorisations système</string>
+    <string name="onboarding_step_permissions_desc">Microphone, notifications, état du téléphone, journal d’appels et contacts, pour démarrer l’enregistrement et afficher le correspondant.</string>
+    <string name="onboarding_allow">Autoriser</string>
+    <string name="onboarding_check_status">Vérifier l’état</string>
+    <string name="onboarding_continue">Continuer</string>
+    <string name="onboarding_open_shizuku">Ouvrir Shizuku</string>
+
+    <!-- Primary screen -->
+    <string name="home_status_no_shizuku">Service d’enregistrement inactif</string>
+    <string name="home_recordings_empty">Aucun enregistrement pour le moment</string>
+    <string name="home_action_settings">Réglages</string>
+    <string name="primary_search_placeholder">Rechercher un nom ou un numéro</string>
+    <string name="primary_select">Sélectionner</string>
+    <string name="primary_selection_count">%1$d sélectionné(s)</string>
+    <string name="primary_filter_all">Tous</string>
+    <string name="primary_filter_today">Aujourd’hui</string>
+    <string name="primary_filter_week">Cette semaine</string>
+    <string name="primary_filter_favorites">Favoris</string>
+    <string name="primary_fab_record">Enregistrer</string>
+    <string name="primary_empty_hint">Les appels seront enregistrés automatiquement. Ou touchez le micro en haut pour démarrer manuellement.</string>
+    <string name="primary_empty_search">Rien trouvé pour « %1$s »</string>
+    <string name="primary_empty_filter_title">Cette sélection est vide</string>
+    <string name="primary_empty_filter_hint">Essayez un autre filtre ou effacez la recherche.</string>
+    <string name="primary_bucket_today">Aujourd’hui</string>
+    <string name="primary_bucket_yesterday">Hier</string>
+    <string name="primary_bucket_week">Cette semaine</string>
+    <string name="primary_bucket_month">Ce mois-ci</string>
+
+    <!-- Recording -->
+    <string name="recording_uplink">Votre voix</string>
+    <string name="recording_downlink">Interlocuteur</string>
+    <string name="recording_stop">Arrêter</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_recording">Enregistrement actif</string>
+    <string name="notif_channel_recording_desc">Notification permanente pendant l’enregistrement d’un appel.</string>
+    <string name="notif_channel_status">État du service d’enregistrement</string>
+    <string name="notif_channel_status_desc">Alertes en cas de problème de connexion au service d’enregistrement.</string>
+    <string name="notif_recording_title">Appel en cours d’enregistrement</string>
+    <string name="notif_recording_text_dual">Deux pistes : votre voix + interlocuteur</string>
+    <string name="notif_recording_text_single">Une seule piste</string>
+    <string name="notif_recording_action_stop">Arrêter</string>
+
+    <string name="notif_channel_completed">Enregistrements terminés</string>
+    <string name="notif_channel_completed_desc">Notification avec un lien vers l’appel qui vient d’être enregistré.</string>
+    <string name="notif_completed_title">Appel enregistré</string>
+    <string name="notif_completed_text_with_contact">%1$s · %2$s</string>
+    <string name="notif_completed_text_anonymous">Durée %1$s · touchez pour ouvrir</string>
+
+    <string name="notif_channel_playback">Lecteur</string>
+    <string name="notif_channel_playback_desc">Contrôle de la lecture depuis le panneau de notifications et l’écran de verrouillage.</string>
+
+    <!-- Recording row actions -->
+    <string name="library_share">Partager</string>
+    <string name="library_delete">Supprimer</string>
+    <string name="library_deleted">Enregistrement supprimé</string>
+    <string name="library_delete_bulk_msg">Supprimer %1$d enregistrement(s) ? Les fichiers seront définitivement effacés.</string>
+
+    <!-- Playback -->
+    <string name="playback_play">Lecture</string>
+    <string name="playback_pause">Pause</string>
+    <string name="playback_skip_back">Retour 10 s</string>
+    <string name="playback_skip_forward">Avance 10 s</string>
+    <string name="playback_speed_label">Vitesse</string>
+    <string name="playback_share">Partager</string>
+    <string name="playback_share_title">Comment partager ?</string>
+    <string name="playback_share_subtitle">Stéréo : un fichier avec votre voix à gauche et l’interlocuteur à droite. Séparé : deux pistes mono.</string>
+    <string name="playback_share_stereo">Stéréo (1 fichier)</string>
+    <string name="playback_share_separate">Séparé (2 fichiers)</string>
+    <string name="playback_share_preparing">Préparation du stéréo…</string>
+    <string name="playback_delete">Supprimer</string>
+    <string name="playback_delete_title">Supprimer l’enregistrement ?</string>
+    <string name="playback_delete_message">Le fichier et son entrée dans la bibliothèque seront définitivement supprimés.</string>
+    <string name="playback_delete_confirm">Supprimer</string>
+    <string name="playback_delete_cancel">Annuler</string>
+    <string name="playback_back">Retour</string>
+    <string name="playback_meta_dual">Deux pistes</string>
+    <string name="playback_meta_single">Une piste</string>
+    <string name="playback_notes_placeholder">Notes…</string>
+    <string name="playback_favorite_on">Retirer des favoris</string>
+    <string name="playback_favorite_off">Ajouter aux favoris</string>
+    <string name="playback_transcribe">Transcrire</string>
+    <string name="playback_transcribe_running">Envoi de l’audio au service cloud…</string>
+
+    <!-- Smart-status messages -->
+    <string name="rec_status_idle">Prêt à enregistrer</string>
+    <string name="rec_status_probing">Configuration de l’enregistrement pour votre appareil…</string>
+    <string name="rec_status_active_dual">Les deux voix sont nettes : vous et votre interlocuteur</string>
+    <string name="rec_status_active_single_full">Les deux voix sont dans une seule piste</string>
+    <string name="rec_status_active_fallback">Méthode de secours active : vérifiez que les deux voix sont présentes</string>
+    <string name="rec_status_active_mic_only">Seule votre voix est captée : l’appareil bloque l’autre côté</string>
+    <string name="rec_status_active_voice_memo">Enregistrement en cours</string>
+    <string name="rec_status_failed_silence">Aucune source n’a produit de son sur cet appareil</string>
+
+    <!-- Voice-memo -->
+    <string name="voice_memo_title">Mémo vocal</string>
+    <string name="voice_memo_subtitle_with_date">Mémo vocal · %1$s</string>
+    <string name="rec_quality_excellent">Qualité maximale</string>
+    <string name="rec_quality_good">Bonne qualité</string>
+    <string name="rec_quality_fallback">Qualité de secours</string>
+    <string name="rec_quality_partial">Qualité partielle</string>
+
+    <!-- Accessibility -->
+    <string name="accessibility_service_summary">Permet l’enregistrement automatique des appels</string>
+    <string name="accessibility_service_description">Androcord utilise le service d’accessibilité pour démarrer l’enregistrement de façon fiable lorsqu’un appel arrive. Aucun événement n’est lu : le service sert uniquement à autoriser le démarrage en arrière-plan.</string>
+
+    <!-- Onboarding overlay / battery -->
+    <string name="onboarding_step_overlay">Affichage par-dessus les autres applications</string>
+    <string name="onboarding_step_overlay_desc">Autorisation d’affichage nécessaire pour l’enregistrement automatique en arrière-plan. Nous ajoutons une couche invisible de 1×1 px pendant environ 3 secondes afin qu’Android autorise le démarrage pendant l’appel.</string>
+    <string name="onboarding_step_overlay_action">Autoriser</string>
+    <string name="onboarding_step_battery">Ne pas mettre en veille</string>
+    <string name="onboarding_step_battery_desc">Certains téléphones gèlent les applications hors écran. Sans cette autorisation, Androcord peut ne pas se réveiller pour enregistrer un appel.</string>
+    <string name="onboarding_step_battery_action">Autoriser</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Réglages</string>
+    <string name="settings_section_transport">Transport privilégié</string>
+    <string name="settings_transport_title">Choisir le transport</string>
+    <string name="settings_transport_desc">Shizuku est le mode par défaut. L’ADB intégré lance le même enregistreur via le débogage sans fil, sans l’application Shizuku.</string>
+    <string name="settings_transport_shizuku">Shizuku</string>
+    <string name="settings_transport_adb">ADB intégré</string>
+    <string name="settings_adb_status_title">État ADB</string>
+    <string name="settings_adb_host">Hôte</string>
+    <string name="settings_adb_pair_port">Port d’appairage</string>
+    <string name="settings_adb_pair_code">Code d’appairage</string>
+    <string name="settings_adb_connect_port">Port de connexion</string>
+    <string name="settings_adb_discover">Découvrir les ports</string>
+    <string name="settings_adb_pair">Appairer</string>
+    <string name="settings_adb_connect">Connecter</string>
+    <string name="settings_adb_start_daemon">Démarrer le démon</string>
+    <string name="settings_adb_test_shell">Tester le shell</string>
+
+    <string name="settings_section_fallbacks">Méthodes de secours</string>
+    <string name="settings_fallback_remote_submix">Sortie système</string>
+    <string name="settings_fallback_remote_submix_desc">Essaie le mix de sortie système avec le micro si les sources d’appel restent silencieuses. Utile surtout pour certains appels VoIP.</string>
+    <string name="settings_fallback_voice_communication">Micro communication</string>
+    <string name="settings_fallback_voice_communication_desc">Essaie le micro optimisé pour la communication vocale, avec traitement anti-écho, en secours.</string>
+    <string name="settings_fallback_raw_mic">Micro brut</string>
+    <string name="settings_fallback_raw_mic_desc">Essaie les micros peu traités. En haut-parleur, ils peuvent capter acoustiquement les deux côtés.</string>
+
+    <string name="settings_section_recording">Enregistrement</string>
+    <string name="settings_auto_record">Enregistrement automatique des appels</string>
+    <string name="settings_auto_record_desc">Démarrer automatiquement l’enregistrement lorsqu’un appel commence.</string>
+    <string name="settings_ringback">Enregistrer dès la numérotation</string>
+    <string name="settings_ringback_desc">L’enregistrement inclut les tonalités d’appel. Si désactivé, il démarre après la réponse.</string>
+    <string name="settings_sample_rate">Qualité d’enregistrement</string>
+    <string name="settings_sample_rate_desc">16 kHz est optimal pour la voix. 48 kHz donne la qualité maximale, avec un fichier environ 3 fois plus gros.</string>
+    <string name="settings_format">Format d’enregistrement</string>
+    <string name="settings_format_desc">AAC produit un fichier environ 5 fois plus petit. WAV est sans perte.</string>
+    <string name="settings_format_wav">WAV (sans perte)</string>
+    <string name="settings_format_aac">AAC (≈5× plus petit)</string>
+    <string name="settings_section_calibration">Calibration de l’appareil</string>
+    <string name="settings_calibration_status">Méthode actuellement fonctionnelle</string>
+    <string name="settings_calibration_unknown">Pas encore calibré : la calibration aura lieu au premier appel</string>
+    <string name="settings_calibration_reset">Recalibrer</string>
+    <string name="settings_calibration_reset_desc">Effacer le cache : l’application réessaiera toutes les méthodes au prochain appel.</string>
+    <string name="settings_calibration_done">Réinitialisé. Le prochain appel effectuera une nouvelle calibration.</string>
+    <string name="settings_section_about">À propos</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_storage_path">Dossier des enregistrements</string>
+    <string name="settings_legal_title">Avertissement juridique</string>
+    <string name="settings_legal_subtitle">Règles à connaître avant d’enregistrer une conversation</string>
+
+    <!-- Legal disclaimer -->
+    <string name="legal_title">Avant d’enregistrer</string>
+    <string name="legal_intro">En France, prévenez votre interlocuteur et obtenez son accord avant d’enregistrer. Ce résumé n’est pas un avis juridique.</string>
+    <string name="legal_tier1_title">1. France : accord de l’interlocuteur</string>
+    <string name="legal_tier1_summary">La voie sûre est un accord explicite avant de commencer.</string>
+    <string name="legal_tier1_body">Enregistrer une conversation privée à l’insu de l’autre personne peut poser un problème pénal et civil, surtout si la conversation est confidentielle. Demandez clairement l’accord, puis commencez seulement si la réponse est oui.</string>
+    <string name="legal_tier2_title">2. Avertissement oral</string>
+    <string name="legal_tier2_summary">Dites dès le début que l’appel va être enregistré.</string>
+    <string name="legal_tier2_body">Un avertissement oral au début de l’appel rend la situation claire. Si l’interlocuteur refuse, n’enregistrez pas. Si l’appel est professionnel ou sensible, conservez une trace de l’accord.</string>
+    <string name="legal_tier3_title">3. Diffusion séparée</string>
+    <string name="legal_tier3_summary">Enregistrer ne donne pas automatiquement le droit de publier.</string>
+    <string name="legal_tier3_body">La diffusion, la publication ou le transfert à des tiers sont des actes distincts. Même un enregistrement licite peut devenir problématique s’il est publié sans accord ou s’il porte atteinte à la vie privée.</string>
+    <string name="legal_tech_title">Androcord et le bip à l’interlocuteur</string>
+    <string name="legal_tech_body">Techniquement, Androcord ne peut pas injecter un bip ou une annonce dans l’oreille de l’interlocuteur : c’est une fonction réservée aux applications téléphone système. L’avertissement doit donc être fait oralement par vous.</string>
+    <string name="legal_share">Enregistrement ≠ diffusion. La publication sans accord de l’interlocuteur relève de la responsabilité de l’utilisateur.</string>
+    <string name="legal_footer">En cas de doute, demandez un avis juridique avant d’enregistrer ou de diffuser.</string>
+    <string name="legal_action_accept">Compris, continuer</string>
+    <string name="legal_action_close">Fermer</string>
+
+    <!-- Settings: Cloud STT -->
+    <string name="settings_section_transcribe">Transcription</string>
+    <string name="settings_transcribe_desc">Reconnaissance vocale via une API compatible OpenAI. L’audio est envoyé au service que vous choisissez. OpenRouter, OpenAI, Groq ou un serveur local conviennent.</string>
+    <string name="settings_transcribe_base_url">URL de base</string>
+    <string name="settings_transcribe_api_key">Clé API</string>
+    <string name="settings_transcribe_model">Modèle</string>
+
+    <!-- Settings: Auto-cleanup -->
+    <string name="settings_section_cleanup">Nettoyage automatique</string>
+    <string name="settings_cleanup_age_title">Conserver selon l’âge</string>
+    <string name="settings_cleanup_age_desc">Supprimer les enregistrements plus anciens que la durée choisie. Le nettoyage a lieu au lancement. Les favoris ne sont pas supprimés.</string>
+    <string name="settings_cleanup_size_title">Limite de stockage</string>
+    <string name="settings_cleanup_size_desc">Quand le volume total dépasse la limite, les plus anciens enregistrements sont supprimés. Les favoris ne sont pas supprimés.</string>
+    <string name="settings_cleanup_off">Ne pas nettoyer</string>
+    <string name="settings_cleanup_label_keep">Conserver :</string>
+    <string name="settings_cleanup_days_short">%1$d j</string>
+    <string name="settings_cleanup_year_short">1 an</string>
+    <string name="settings_cleanup_gb_short">%1$d Go</string>
+    <string name="settings_cleanup_applied">Les anciens enregistrements seront supprimés au lancement</string>
+
+    <!-- Errors -->
+    <string name="err_shizuku_denied">Autorisation refusée — ouvrez Shizuku et accordez l’accès manuellement.</string>
+    <string name="err_adb_pairing_required">Appairage ADB requis — activez le débogage sans fil, appairez, connectez-vous, puis démarrez le démon.</string>
+
+    <!-- Daemon health notifications -->
+    <string name="daemon_notinstalled_title">Androcord : service non installé</string>
+    <string name="daemon_notinstalled_body">Touchez pour configurer</string>
+    <string name="daemon_notrunning_title">Androcord : service arrêté</string>
+    <string name="daemon_notrunning_body">Rouvrez le service choisi pour enregistrer les appels</string>
+    <string name="daemon_nopermission_title">Androcord : autorisation requise</string>
+    <string name="daemon_nopermission_body">Touchez pour accorder l’accès</string>
+    <string name="daemon_stale_title">Androcord : redémarrage requis</string>
+    <string name="daemon_stale_body">Touchez pour actualiser l’enregistreur</string>
+    <string name="daemon_unhealthy_title">Androcord : enregistreur sans réponse</string>
+    <string name="daemon_unhealthy_body">Touchez pour redémarrer</string>
+    <string name="overlay_perm_missing_title">Androcord : autorisation d’affichage requise</string>
+    <string name="overlay_perm_missing_body">Impossible d’enregistrer sans elle sur Android 14+</string>
+
+    <!-- Onboarding tip -->
+    <string name="onboarding_shizuku_tip_title">Pour une meilleure fiabilité</string>
+    <string name="onboarding_shizuku_tip_body">Envisagez une version communautaire de Shizuku avec redémarrage automatique et appairage ADB persistant.</string>
+    <string name="onboarding_shizuku_tip_cta">En savoir plus</string>
+
+    <!-- POST_NOTIFICATIONS rationale -->
+    <string name="onboarding_notif_perm_title">Autoriser les notifications</string>
+    <string name="onboarding_notif_perm_body">Nécessaire pour vous alerter si le service d’enregistrement cesse de fonctionner.</string>
+</resources>
