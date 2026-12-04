@@ -40,26 +40,41 @@ object AudioMixer {
      * Decode both files to int16 PCM mono, soft-pan into stereo, write WAV.
      * Returns the output file on success, null if either decode fails.
      */
-    fun mixToStereoWav(uplink: File, downlink: File, out: File): File? {
+    fun mixToStereoWav(
+        uplink: File,
+        downlink: File,
+        out: File,
+        uplinkGain: Float = 1f,
+        downlinkGain: Float = 1f,
+        normalizePeak: Boolean = false,
+    ): File? {
         val upPcm = PcmDecoder.readBytes(uplink) ?: return null
         val dnPcm = PcmDecoder.readBytes(downlink) ?: return null
         val frames = min(upPcm.size, dnPcm.size) / 2 // bytes per int16
-        val stereo = ByteArray(frames * 4) // 2 channels × 2 bytes
         val upBuf = ByteBuffer.wrap(upPcm).order(ByteOrder.LITTLE_ENDIAN)
         val dnBuf = ByteBuffer.wrap(dnPcm).order(ByteOrder.LITTLE_ENDIAN)
-        val outBuf = ByteBuffer.wrap(stereo).order(ByteOrder.LITTLE_ENDIAN)
-        repeat(frames) {
-            val u = upBuf.short.toInt()
-            val d = dnBuf.short.toInt()
+        val mixed = IntArray(frames * 2)
+        var peak = 0
+        repeat(frames) { i ->
+            val u = upBuf.short.toFloat() * uplinkGain.coerceIn(0f, 2f)
+            val d = dnBuf.short.toFloat() * downlinkGain.coerceIn(0f, 2f)
             // L: dominant uplink + bleed downlink. R: mirror.
-            // Sum of weights = 1.0 → no clipping for valid int16 inputs.
-            val l = (u * DOMINANT + d * BLEED).toInt().coerceIn(-32768, 32767)
-            val r = (u * BLEED + d * DOMINANT).toInt().coerceIn(-32768, 32767)
-            outBuf.putShort(l.toShort())
-            outBuf.putShort(r.toShort())
+            val l = (u * DOMINANT + d * BLEED).toInt()
+            val r = (u * BLEED + d * DOMINANT).toInt()
+            mixed[i * 2] = l
+            mixed[i * 2 + 1] = r
+            peak = maxOf(peak, kotlin.math.abs(l), kotlin.math.abs(r))
+        }
+        // Export path: keep the balance the user dialled in, then lift the
+        // whole mix to a healthy peak so a quiet side stays audible.
+        val scale = if (normalizePeak && peak > 0) (32767f * 0.89f) / peak else 1f
+        val stereo = ByteArray(frames * 4) // 2 channels × 2 bytes
+        val outBuf = ByteBuffer.wrap(stereo).order(ByteOrder.LITTLE_ENDIAN)
+        mixed.forEach { s ->
+            outBuf.putShort((s * scale).toInt().coerceIn(-32768, 32767).toShort())
         }
         writeWav(out, SAMPLE_RATE, channels = 2, pcm = stereo)
-        L.i(TAG, "soft-pan mix → ${out.path} (${stereo.size} bytes, $frames frames)")
+        L.i(TAG, "soft-pan mix → ${out.path} (${stereo.size} bytes, $frames frames, up×$uplinkGain dn×$downlinkGain)")
         return out
     }
 

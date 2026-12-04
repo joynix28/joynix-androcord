@@ -81,10 +81,11 @@
     <string name="playback_speed_label">Vitesse</string>
     <string name="playback_share">Partager</string>
     <string name="playback_share_title">Comment partager ?</string>
-    <string name="playback_share_subtitle">Stéréo : un fichier avec votre voix à gauche et l’interlocuteur à droite. Séparé : deux pistes mono.</string>
+    <string name="playback_share_subtitle">Stéréo : un fichier avec vos niveaux actuels, votre voix à gauche et l’interlocuteur à droite. Séparé : deux pistes mono.</string>
     <string name="playback_share_stereo">Stéréo (1 fichier)</string>
     <string name="playback_share_separate">Séparé (2 fichiers)</string>
     <string name="playback_share_preparing">Préparation du stéréo…</string>
+    <string name="playback_save_audio">Enregistrer l’audio avec mes niveaux</string>
     <string name="playback_delete">Supprimer</string>
     <string name="playback_delete_title">Supprimer l’enregistrement ?</string>
     <string name="playback_delete_message">Le fichier et son entrée dans la bibliothèque seront définitivement supprimés.</string>
