@@ -228,6 +228,23 @@ fun PlaybackScreen(
     var positionMs by remember { mutableIntStateOf(0) }
     var volA by rememberSaveable(callId) { mutableFloatStateOf(1f) }
     var volB by rememberSaveable(callId) { mutableFloatStateOf(1f) }
+    // MediaPlayer volume caps at 1.0; gains above 100 % on the uplink go
+    // through a LoudnessEnhancer on the player's audio session.
+    var enhancerA by remember { mutableStateOf<android.media.audiofx.LoudnessEnhancer?>(null) }
+    LaunchedEffect(preparedA) {
+        if (preparedA && enhancerA == null) {
+            enhancerA = runCatching {
+                android.media.audiofx.LoudnessEnhancer(playerA.audioSessionId).apply { enabled = true }
+            }.getOrNull()
+        }
+    }
+    LaunchedEffect(volA, enhancerA) {
+        val boostMb = ((volA - 1f).coerceAtLeast(0f) * 800).toInt().coerceAtMost(1600)
+        runCatching { enhancerA?.setTargetGain(boostMb) }
+    }
+    DisposableEffect(Unit) {
+        onDispose { runCatching { enhancerA?.release() } }
+    }
     var seeking by remember { mutableStateOf(false) }
     var pendingSeek by remember { mutableFloatStateOf(0f) }
 
@@ -440,7 +457,8 @@ fun PlaybackScreen(
                     volB = volB,
                     onVolA = {
                         volA = it
-                        runCatching { playerA.setVolume(it, it) }
+                        val capped = it.coerceAtMost(1f)
+                        runCatching { playerA.setVolume(capped, capped) }
                     },
                     onVolB = {
                         volB = it
@@ -765,15 +783,17 @@ private fun VolumeMixer(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-            VolumeRow(label = stringResource(R.string.recording_uplink), value = volA, onChange = onVolA)
+            // Uplink can be amplified up to 300 %: the raw-mic side is often
+            // much quieter than the call side on speakerphone-free calls.
+            VolumeRow(label = stringResource(R.string.recording_uplink), value = volA, maxValue = 3f, onChange = onVolA)
             Spacer(Modifier.height(8.dp))
-            VolumeRow(label = stringResource(R.string.recording_downlink), value = volB, onChange = onVolB)
+            VolumeRow(label = stringResource(R.string.recording_downlink), value = volB, maxValue = 1f, onChange = onVolB)
         }
     }
 }
 
 @Composable
-private fun VolumeRow(label: String, value: Float, onChange: (Float) -> Unit) {
+private fun VolumeRow(label: String, value: Float, maxValue: Float = 1f, onChange: (Float) -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -791,9 +811,9 @@ private fun VolumeRow(label: String, value: Float, onChange: (Float) -> Unit) {
             )
         }
         Slider(
-            value = value,
+            value = value.coerceIn(0f, maxValue),
             onValueChange = onChange,
-            valueRange = 0f..1f,
+            valueRange = 0f..maxValue,
         )
     }
 }

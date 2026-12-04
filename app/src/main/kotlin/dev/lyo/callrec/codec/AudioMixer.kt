@@ -56,8 +56,8 @@ object AudioMixer {
         val mixed = IntArray(frames * 2)
         var peak = 0
         repeat(frames) { i ->
-            val u = upBuf.short.toFloat() * uplinkGain.coerceIn(0f, 2f)
-            val d = dnBuf.short.toFloat() * downlinkGain.coerceIn(0f, 2f)
+            val u = upBuf.short.toFloat() * uplinkGain.coerceIn(0f, 4f)
+            val d = dnBuf.short.toFloat() * downlinkGain.coerceIn(0f, 4f)
             // L: dominant uplink + bleed downlink. R: mirror.
             val l = (u * DOMINANT + d * BLEED).toInt()
             val r = (u * BLEED + d * DOMINANT).toInt()

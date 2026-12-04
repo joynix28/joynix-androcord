@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.lyo.callrec.transcription
+
+import dev.lyo.callrec.core.L
+import dev.lyo.callrec.settings.AppSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Native Gemini transcription (gemini-3.5-transcribe): resumable Files API
+ * upload, then an Interactions call with a French language hint and speaker
+ * diarization. The plain-text result is converted into the app's JSON
+ * transcript envelope so the existing UI keeps working unchanged.
+ */
+internal class GeminiTranscriber(private val settings: AppSettings) : Transcriber {
+
+    override suspend fun transcribe(audioFile: File): String = withContext(Dispatchers.IO) {
+        val key = settings.sttApiKey.first()
+        val model = settings.sttModel.first().ifBlank { "gemini-3.5-transcribe" }
+        require(key.isNotBlank()) {
+            "Clé API Gemini absente. Réglages → Transcription → Clé API (clé AI Studio)."
+        }
+        val mime = when (audioFile.extension.lowercase()) {
+            "m4a", "mp4" -> "audio/mp4"
+            "aac" -> "audio/aac"
+            "mp3" -> "audio/mp3"
+            "ogg", "opus" -> "audio/ogg"
+            else -> "audio/wav"
+        }
+        L.i("STT", "Gemini upload model=$model audio=${audioFile.length() / 1024}KB")
+        val (uri, fileMime) = uploadFile(key, audioFile, mime)
+        val text = requestTranscription(key, model, uri, fileMime)
+        toTranscriptJson(text)
+    }
+
+    private fun uploadFile(key: String, file: File, mime: String): Pair<String, String> {
+        val start = (URL("$BASE/upload/v1beta/files").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 30_000
+            readTimeout = 60_000
+            setRequestProperty("x-goog-api-key", key)
+            setRequestProperty("X-Goog-Upload-Protocol", "resumable")
+            setRequestProperty("X-Goog-Upload-Command", "start")
+            setRequestProperty("X-Goog-Upload-Header-Content-Length", file.length().toString())
+            setRequestProperty("X-Goog-Upload-Header-Content-Type", mime)
+            setRequestProperty("Content-Type", "application/json")
+        }
+        val uploadUrl = try {
+            start.outputStream.use {
+                it.write(
+                    JSONObject().put("file", JSONObject().put("display_name", file.name))
+                        .toString().toByteArray(),
+                )
+            }
+            check(start.responseCode in 200..299) { "Gemini upload start HTTP ${start.responseCode}" }
+            start.getHeaderField("X-Goog-Upload-URL") ?: error("Gemini upload: URL absente")
+        } finally {
+            start.disconnect()
+        }
+
+        val up = (URL(uploadUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 30_000
+            readTimeout = 300_000
+            setChunkedStreamingMode(0)
+            setRequestProperty("X-Goog-Upload-Command", "upload, finalize")
+            setRequestProperty("X-Goog-Upload-Offset", "0")
+            setRequestProperty("Content-Type", mime)
+        }
+        val body = try {
+            up.outputStream.use { out ->
+                file.inputStream().use { input -> input.copyTo(out, 64 * 1024) }
+            }
+            val code = up.responseCode
+            val text = (if (code in 200..299) up.inputStream else up.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: ""
+            check(code in 200..299) { "Gemini upload HTTP $code" }
+            text
+        } finally {
+            up.disconnect()
+        }
+        val f = JSONObject(body).getJSONObject("file")
+        return f.getString("uri") to f.optString("mimeType", mime)
+    }
+
+    private fun requestTranscription(key: String, model: String, uri: String, mime: String): String {
+        val payload = JSONObject()
+            .put("model", model)
+            .put(
+                "input", JSONArray().put(
+                    JSONObject().put("type", "audio").put("uri", uri).put("mime_type", mime),
+                ),
+            )
+            .put(
+                "generation_config", JSONObject().put(
+                    "transcription_config", JSONObject()
+                        .put("language_codes", JSONArray().put("fr-FR"))
+                        .put(
+                            "mode", JSONObject()
+                                .put("type", "verbatim")
+                                .put("diarization_mode", "speaker"),
+                        ),
+                ),
+            )
+        val conn = (URL("$BASE/v1beta/interactions").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 30_000
+            readTimeout = 300_000
+            setRequestProperty("x-goog-api-key", key)
+            setRequestProperty("Content-Type", "application/json")
+        }
+        try {
+            conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: ""
+            L.d("STT", "Gemini interactions code=$code len=${body.length}")
+            check(code in 200..299) { "Gemini HTTP $code" }
+            return extractOutputText(JSONObject(body))
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun extractOutputText(root: JSONObject): String {
+        root.optString("output_text").takeIf { it.isNotBlank() }?.let { return it }
+        root.optString("outputText").takeIf { it.isNotBlank() }?.let { return it }
+        val sb = StringBuilder()
+        fun walk(v: Any?) {
+            when (v) {
+                is JSONObject -> {
+                    if (v.optString("type") == "text") sb.append(v.optString("text"))
+                    v.keys().forEach { walk(v.opt(it)) }
+                }
+                is JSONArray -> for (i in 0 until v.length()) walk(v.opt(i))
+            }
+        }
+        walk(root)
+        return sb.toString().trim().ifBlank { error("Gemini: réponse vide") }
+    }
+
+    /** Convert Gemini plain text (optionally diarized) to the app JSON shape. */
+    private fun toTranscriptJson(text: String): String {
+        val trimmed = text.trim()
+        if (trimmed.startsWith("{") && trimmed.contains("\"segments\"")) return trimmed
+        val segRe = Regex(
+            """^(?:\[?(\d{1,2}):(\d{2})(?::(\d{2}))?\]?\s*)?(?:(spk_\d+|speaker\s*\d+|intervenant\s*\d+)\s*[:\-]?\s*)?(.+)$""",
+            RegexOption.IGNORE_CASE,
+        )
+        val speakers = LinkedHashMap<String, String>()
+        val segments = JSONArray()
+        var clock = 0.0
+        trimmed.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
+            val m = segRe.matchEntire(line) ?: return@forEach
+            val ts = listOf(m.groupValues[1], m.groupValues[2], m.groupValues[3])
+                .filter { it.isNotEmpty() }
+            val start = when (ts.size) {
+                3 -> ts[0].toDouble() * 3600 + ts[1].toDouble() * 60 + ts[2].toDouble()
+                2 -> ts[0].toDouble() * 60 + ts[1].toDouble()
+                else -> clock
+            }
+            val rawSpeaker = m.groupValues[4].lowercase().replace(" ", "")
+            val speakerId = when {
+                rawSpeaker.startsWith("spk_") -> rawSpeaker.uppercase()
+                rawSpeaker.startsWith("speaker") -> "SPK_" + rawSpeaker.removePrefix("speaker")
+                rawSpeaker.startsWith("intervenant") -> "SPK_" + rawSpeaker.removePrefix("intervenant")
+                else -> "SPK_1"
+            }
+            speakers.putIfAbsent(speakerId, "Intervenant " + speakerId.removePrefix("SPK_"))
+            val content = m.groupValues[5].trim()
+            if (content.isEmpty()) return@forEach
+            segments.put(
+                JSONObject()
+                    .put("start", start)
+                    .put("end", start + 3.0)
+                    .put("speaker_id", speakerId)
+                    .put("text", content),
+            )
+            clock = start + 3.0
+        }
+        if (segments.length() == 0) {
+            speakers["SPK_1"] = "Intervenant 1"
+            segments.put(
+                JSONObject()
+                    .put("start", 0.0).put("end", 3.0)
+                    .put("speaker_id", "SPK_1").put("text", trimmed),
+            )
+        }
+        val title = segments.getJSONObject(0).optString("text").take(60).ifBlank { "Transcription" }
+        return JSONObject()
+            .put("title", title)
+            .put("language", "fr")
+            .put(
+                "speakers", JSONArray().apply {
+                    speakers.forEach { (id, label) ->
+                        put(JSONObject().put("id", id).put("label", label))
+                    }
+                },
+            )
+            .put("segments", segments)
+            .toString()
+    }
+
+    private companion object {
+        const val BASE = "https://generativelanguage.googleapis.com"
+    }
+}

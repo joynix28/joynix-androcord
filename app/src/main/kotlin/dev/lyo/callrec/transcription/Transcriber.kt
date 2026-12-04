@@ -36,7 +36,19 @@ interface Transcriber {
 }
 
 object TranscriberFactory {
-    fun create(container: AppContainer): Transcriber = CloudTranscriber(container.settings)
+    fun create(container: AppContainer): Transcriber = GeminiAwareTranscriber(container.settings)
+}
+
+/** Routes to the native Gemini API when the base URL points at Google. */
+private class GeminiAwareTranscriber(private val settings: AppSettings) : Transcriber {
+    override suspend fun transcribe(audioFile: File): String {
+        val baseUrl = settings.sttBaseUrl.first()
+        return if (baseUrl.contains("generativelanguage.googleapis.com")) {
+            GeminiTranscriber(settings).transcribe(audioFile)
+        } else {
+            CloudTranscriber(settings).transcribe(audioFile)
+        }
+    }
 }
 
 private class CloudTranscriber(private val settings: AppSettings) : Transcriber {

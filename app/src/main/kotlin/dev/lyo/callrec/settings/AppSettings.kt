@@ -142,8 +142,8 @@ class AppSettings(private val store: DataStore<Preferences>) {
         // OpenRouter — proxies the same OpenAI chat-completions schema across
         // hundreds of providers, accepts audio attachments natively for
         // multimodal models. The default model uses OpenRouter's slug format.
-        const val DEFAULT_STT_BASE_URL = "https://openrouter.ai/api/v1"
-        const val DEFAULT_STT_MODEL = "google/gemini-3.1-flash-lite-preview"
+        const val DEFAULT_STT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+        const val DEFAULT_STT_MODEL = "gemini-3.5-transcribe"
         const val DEFAULT_ADB_DAEMON_PORT = 49_321
     }
 
