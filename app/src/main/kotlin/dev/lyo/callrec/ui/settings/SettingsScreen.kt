@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import dev.lyo.callrec.BuildConfig
 import dev.lyo.callrec.R
 import dev.lyo.callrec.di.AppContainer
+import dev.lyo.callrec.recorder.DaemonHealth
 import dev.lyo.callrec.settings.RecordingFormat
 import dev.lyo.callrec.settings.TransportMode
 import dev.lyo.callrec.ui.components.strategyQuality
@@ -80,6 +81,9 @@ fun SettingsScreen(
     val cleanupAgeDays by container.settings.autoCleanupMaxAgeDays.collectAsState(initial = null)
     val cleanupSizeGb by container.settings.autoCleanupMaxSizeGb.collectAsState(initial = null)
     val transportMode by container.settings.transportMode.collectAsState(initial = TransportMode.SHIZUKU)
+    val shizukuHealth by container.shizuku.health.collectAsState()
+    var shizukuTesting by remember { mutableStateOf(false) }
+    var shizukuTestResult by remember { mutableStateOf<String?>(null) }
     val adbHost by container.settings.adbHost.collectAsState(initial = "127.0.0.1")
     val adbPairPort by container.settings.adbPairPort.collectAsState(initial = 0)
     val adbConnectPort by container.settings.adbConnectPort.collectAsState(initial = 0)
@@ -131,6 +135,16 @@ fun SettingsScreen(
                             scope.launch {
                                 container.settings.setTransportMode(it)
                                 container.recorderClient.refresh()
+                            }
+                        },
+                        shizukuHealth = shizukuHealth,
+                        shizukuTesting = shizukuTesting,
+                        shizukuTestResult = shizukuTestResult,
+                        onTestShizuku = {
+                            scope.launch {
+                                shizukuTesting = true
+                                shizukuTestResult = container.shizuku.testAndRepair()
+                                shizukuTesting = false
                             }
                         },
                     )
@@ -573,6 +587,10 @@ private fun SampleRateRow(
 private fun TransportRow(
     current: TransportMode,
     onSelect: (TransportMode) -> Unit,
+    shizukuHealth: DaemonHealth,
+    shizukuTesting: Boolean,
+    shizukuTestResult: String?,
+    onTestShizuku: () -> Unit,
 ) {
     Column(modifier = Modifier.padding(20.dp)) {
         Text(
@@ -602,6 +620,45 @@ private fun TransportRow(
                     shapes = ToggleButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f),
                 ) { Text(label) }
+            }
+        }
+        if (current == TransportMode.SHIZUKU) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(
+                    when (shizukuHealth) {
+                        is DaemonHealth.Bound -> R.string.settings_shizuku_status_bound
+                        DaemonHealth.Idle -> R.string.settings_shizuku_status_idle
+                        DaemonHealth.NoPermission -> R.string.settings_shizuku_status_no_permission
+                        DaemonHealth.NotRunning -> R.string.settings_shizuku_status_not_running
+                        DaemonHealth.NotInstalled -> R.string.settings_shizuku_status_not_installed
+                        DaemonHealth.Stale -> R.string.settings_shizuku_status_stale
+                        is DaemonHealth.Unhealthy -> R.string.settings_shizuku_status_unhealthy
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onTestShizuku,
+                enabled = !shizukuTesting,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    stringResource(
+                        if (shizukuTesting) R.string.settings_shizuku_testing
+                        else R.string.settings_shizuku_test,
+                    ),
+                )
+            }
+            shizukuTestResult?.let { result ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    result,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

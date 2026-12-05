@@ -94,8 +94,17 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
     /** Re-derive [health] from current Shizuku/binding state. Idempotent; safe to call often. */
     override fun recompute() {
         val current = _health.value
-        // If we have a live Bound, keep it — onServiceDisconnected will replace.
-        if (current is DaemonHealth.Bound) return
+        // A Bound state is only trustworthy while the Shizuku binder itself
+        // still answers. When the phone kills wireless ADB, the Shizuku
+        // server dies without always delivering onServiceDisconnected, and
+        // keeping Bound would display "associated" for a dead service.
+        if (current is DaemonHealth.Bound) {
+            if (Shizuku.pingBinder()) return
+            L.w("Shizuku", "Bound but binder dead — dropping stale binding")
+            runCatching { Shizuku.unbindUserService(args, conn, false) }
+            _health.value = if (isShizukuInstalled()) DaemonHealth.NotRunning else DaemonHealth.NotInstalled
+            return
+        }
 
         val s = when {
             // Distinguish "Shizuku app not installed" from "installed but not
@@ -124,9 +133,57 @@ class ShizukuClient(private val ctx: Context) : RecorderClient {
             runCatching { bound.service.version == USER_SERVICE_VERSION }.getOrDefault(false)
         }
         if (!ok) {
-            L.w("Shizuku", "verifyHealth ping failed — marking Unhealthy")
+            L.w("Shizuku", "verifyHealth ping failed — dropping stale daemon")
+            runCatching { Shizuku.unbindUserService(args, conn, true) }
             _health.value = DaemonHealth.Unhealthy("ping échoué")
+            recompute()
         }
+    }
+
+    /**
+     * User-triggered live test: re-derives the real state, re-asks the
+     * Shizuku permission when it is missing, and rebinds a fresh daemon
+     * when the previous binding is a zombie. Returns a French result line
+     * for the UI.
+     */
+    suspend fun testAndRepair(): String {
+        if (!Shizuku.pingBinder()) {
+            _health.value = if (isShizukuInstalled()) DaemonHealth.NotRunning else DaemonHealth.NotInstalled
+            return if (isShizukuInstalled()) {
+                "Shizuku n’est pas démarré. Démarrez-le (débogage sans fil), puis retestez."
+            } else {
+                "Shizuku n’est pas installé sur ce téléphone."
+            }
+        }
+        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            val granted = requestPermission()
+            recompute()
+            return if (granted) {
+                "Permission Shizuku accordée. Service en cours de liaison…"
+            } else {
+                "Permission Shizuku refusée. Réessayez et acceptez la demande."
+            }
+        }
+        val bound = _health.value as? DaemonHealth.Bound
+        val alive = bound != null && withContext(Dispatchers.IO) {
+            runCatching { bound.service.version == USER_SERVICE_VERSION }.getOrDefault(false)
+        }
+        if (alive) return "Shizuku OK : permission accordée et service joignable."
+        // Permission looks granted but the daemon does not answer: the
+        // binding is stale (server restarted since). Drop it and rebind.
+        L.w("Shizuku", "testAndRepair: stale binding, rebinding")
+        runCatching { Shizuku.unbindUserService(args, conn, true) }
+        _health.value = DaemonHealth.Idle
+        runCatching { Shizuku.bindUserService(args, conn) }
+            .onFailure { L.e("Shizuku", "rebind threw", it) }
+        repeat(30) {
+            if (_health.value is DaemonHealth.Bound) {
+                return "Shizuku réassocié : service joignable."
+            }
+            kotlinx.coroutines.delay(200)
+        }
+        recompute()
+        return "Shizuku est autorisé mais le service ne répond pas encore. Réessayez dans quelques secondes."
     }
 
     override suspend fun requestPermission(): Boolean = suspendCancellableCoroutine { cont ->
